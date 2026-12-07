@@ -33,7 +33,6 @@ import {
   Film
 } from 'lucide-react';
 import { formatCoolDate, formatTimestamp, formatOnlineDuration } from './api.js';
-import { trackEvent } from './analytics.js';
 import { hapticPop } from './utils/haptics.js';
 import {
   CATEGORIES,
@@ -750,7 +749,6 @@ function AppMain() {
       const res = await sendMagicLink(railEmail.trim());
       setRailMagicSent(res.email);
       setRailOtpCode('');
-      trackEvent('magic-link-requested', { source: 'rail' });
       showToast(`${t('rail.magicSent')} ${res.email}! ${t('rail.checkInbox')}`);
     } catch (err) {
       showToast(err.message);
@@ -781,7 +779,6 @@ function AppMain() {
     setRailVerifying(true);
     try {
       const profile = await verifyEmailOtp(railMagicSent, clean);
-      trackEvent('otp-login-success', { source: 'rail' });
       handleOtpSignedIn(profile);
     } catch (err) {
       showToast(err.message);
@@ -1220,7 +1217,6 @@ function AppMain() {
                 showToast(t('toast.profileSaved'));
               }}
               onDeleted={() => {
-                trackEvent('account-deleted');
                 setCurrentUser(null);
                 showToast(t('toast.accountDeleted'));
                 go({ type: 'home' });
@@ -3947,7 +3943,6 @@ function AuthModal({ onClose, onSignedIn, onToast }) {
       const res = await sendMagicLink(email.trim());
       setSentEmail(res.email);
       setOtpCode('');
-      trackEvent('magic-link-requested', { source: 'modal' });
       onToast(`${t('rail.magicSent')} ${res.email}!`);
     } catch (err) {
       onToast(err.message);
@@ -3963,7 +3958,6 @@ function AuthModal({ onClose, onSignedIn, onToast }) {
     setVerifying(true);
     try {
       const profile = await verifyEmailOtp(sentEmail, clean);
-      trackEvent('otp-login-success', { source: 'modal' });
       if (onSignedIn) {
         onSignedIn(profile);
       } else {
@@ -4423,7 +4417,6 @@ function UploadPhotoModal({ defaultEventId, defaultEvent = null, currentUser, on
         currentUser,
         onProgress: (done, total) => setUploadProgress({ done, total })
       });
-      trackEvent('photo-upload', { count: res.count, mode: lockedEvent ? 'event-direct' : targetMode });
       onUploaded(targetEventId, res.count);
     } catch (err) {
       onToast(err.message);

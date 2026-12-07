@@ -1,6 +1,5 @@
 import React, { createContext, useContext, useEffect, useState, useCallback } from 'react';
 import { Globe } from 'lucide-react';
-import { trackEvent } from './analytics.js';
 
 const LANG_STORAGE_KEY = 'alex_lu_lang';
 
@@ -1780,7 +1779,6 @@ export function I18nProvider({ children }) {
     } catch {
       // ignore storage limits
     }
-    trackEvent('language-change', { lang: next });
   }, []);
 
   useEffect(() => {

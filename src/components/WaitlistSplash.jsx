@@ -4,7 +4,6 @@ import { doc, onSnapshot } from 'firebase/firestore';
 import { db } from '../firebase/config.js';
 import { fetchAgenda, sendMagicLink, verifyEmailOtp, tsToIso } from '../firebase/service.js';
 import { formatCoolDate } from '../api.js';
-import { trackEvent } from '../analytics.js';
 import { useI18n, LanguageSwitcher } from '../i18n.jsx';
 import { AlexLogo } from './AlexLogo.jsx';
 import { WaitlistBalls } from './WaitlistBalls.jsx';
@@ -124,7 +123,6 @@ export function WaitlistSplash({ onSignedIn, onEnterPreview, onOpenLegal, onToas
       setSentEmail(res.email || clean);
       setOtpCode('');
       hapticPop();
-      trackEvent('splash-auth-requested');
       onToast(`${t('rail.magicSent')} ${res.email || clean}!`);
     } catch (err) {
       onToast(err.message || 'Error');
@@ -141,7 +139,6 @@ export function WaitlistSplash({ onSignedIn, onEnterPreview, onOpenLegal, onToas
     try {
       const profile = await verifyEmailOtp(sentEmail, clean);
       hapticPop();
-      trackEvent('otp-login-success', { source: 'splash' });
       onSignedIn?.(profile);
     } catch (err) {
       onToast(err.message || 'Error');

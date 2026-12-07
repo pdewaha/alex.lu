@@ -36,7 +36,7 @@ const LEGAL_COPY = {
     s5Title: '5. Dateschutz (GDPR) & Automatesch Account-Läschung',
     s5: [
       ['Gespeichert Donnéeën:', 'Waardelëscht: Email, Virbereedungs-Profil (Numm, Geschlecht, Alter, Single, optional Foto), Zoustëmmung an Invitatiounscode (privat gespäichert). Member-Account: Email (fir Magic Link Login, privat), ëffentlech Profilfelder, Fotoen, Kommentaren, AMS an Online-Status.'],
-      ['EU-Hosting & Cookieless Analytics (Umami):', 'All Donnéeën ginn op Google Firebase (EU: europe-west1, Belsch) gehost. Fir anonym Statistiken (Säitenopriff & Waardelëscht-Umellungen) benotze mir Umami Cloud (umami.is) — ouni Cookies, ouni Tracking iwwer aner Siten an ouni perséinlech Daten (Art. 6(1)(f) GDPR). Keng Werbe-Tracker, kee Verkaf vun Donnéeën.'],
+      ['EU-Hosting & Cookieless Analytics (Counter):', 'All Donnéeën ginn op Google Firebase (EU: europe-west1, Belsch) gehost. Fir anonym Statistiken (Säitenopriff) benotze mir Counter (counter.dev) — ouni Cookies, ouni Tracking iwwer aner Siten an ouni perséinlech Daten (Art. 6(1)(f) GDPR). Keng Werbe-Tracker, kee Verkaf vun Donnéeën.'],
       ['Automatesch Account-Läschung:', 'Jiddwer Member kann säi kompletten Account an all seng Donnéeën zu all Moment mat engem Klick ënner Astellungen → Account permanent läschen ouni manuell Ufro läschen.'],
       ['Deng GDPR-Rechter:', 'Du hues d’Recht op Auskonft, Berichteigung, Läschung a Widderruff, souwéi d’Recht op Plainte bei der CNPD (cnpd.public.lu).']
     ],
@@ -78,7 +78,7 @@ const LEGAL_COPY = {
     s5Title: '5. Confidentialité (RGPD) & Suppression automatique du compte',
     s5: [
       ['Données traitées :', 'Liste d’attente : e-mail, profil préparatoire (nom, genre, âge, statut célibataire, photo optionnelle), horodatage d’acceptation et code de parrainage (stockage privé). Compte membre : e-mail (connexion par lien magique, privé), profil public, photos, commentaires, AMS et présence en ligne.'],
-      ['Hébergement UE & Analytics sans cookies (Umami) :', 'Les données sont hébergées sur Google Firebase (UE : europe-west1, Belgique). Pour les statistiques agrégées (pages vues et inscriptions), nous utilisons Umami Cloud (umami.is), une solution respectueuse de la vie privée sans cookies ni suivi inter-sites (art. 6(1)(f) RGPD). Aucun traceur publicitaire, aucune revente de données.'],
+      ['Hébergement UE & Analytics sans cookies (Counter) :', 'Les données sont hébergées sur Google Firebase (UE : europe-west1, Belgique). Pour les statistiques agrégées (pages vues), nous utilisons Counter (counter.dev), une solution respectueuse de la vie privée sans cookies ni suivi inter-sites (art. 6(1)(f) RGPD). Aucun traceur publicitaire, aucune revente de données.'],
       ['Suppression automatique du compte :', 'Chaque membre peut supprimer définitivement son compte et toutes ses données en un clic dans Paramètres → Supprimer définitivement le compte, sans intervention manuelle.'],
       ['Vos droits RGPD :', 'Vous disposez des droits d’accès, de rectification, d’effacement et de retrait du consentement, ainsi que du droit d’introduire une réclamation auprès de la CNPD (cnpd.public.lu).']
     ],
@@ -120,7 +120,7 @@ const LEGAL_COPY = {
     s5Title: '5. Datenschutz (DSGVO) & Automatische Kontolöschung',
     s5: [
       ['Verarbeitete Daten:', 'Warteliste: E-Mail, vorbereitete Profildaten (Name, Geschlecht, Alter, Single-Status, optionales Bild), Zustimmung und Empfehlungscode (privat gespeichert). Mitgliedskonto: E-Mail (Magic-Link-Login, privat), öffentliche Profilfelder, Fotos, Kommentare, AMS und Online-Status.'],
-      ['EU-Hosting & Cookiefreie Analyse (Umami):', 'Alle Daten liegen auf Google Firebase (EU-Region: europe-west1, Belgien). Für anonyme Nutzungsstatistiken (Seitenaufrufe & Wartelisten-Anmeldungen) nutzen wir Umami Cloud (umami.is) — komplett ohne Cookies, ohne Cross-Site-Tracking und ohne personenbezogene Profile (Art. 6 Abs. 1 lit. f DSGVO). Keine Werbe-Tracker, kein Datenverkauf.'],
+      ['EU-Hosting & Cookiefreie Analyse (Counter):', 'Alle Daten liegen auf Google Firebase (EU-Region: europe-west1, Belgien). Für anonyme Nutzungsstatistiken (Seitenaufrufe) nutzen wir Counter (counter.dev) — komplett ohne Cookies, ohne Cross-Site-Tracking und ohne personenbezogene Profile (Art. 6 Abs. 1 lit. f DSGVO). Keine Werbe-Tracker, kein Datenverkauf.'],
       ['Selbstständige Kontolöschung:', 'Angemeldete Nutzer können ihr gesamtes Konto samt allen Daten jederzeit mit einem Klick unter Einstellungen → Account dauerhaft löschen vollständig automatisch löschen.'],
       ['Deine DSGVO-Rechte:', 'Du hast das Recht auf Auskunft, Berichtigung, Löschung und Widerruf sowie ein Beschwerderecht bei der Luxemburger Datenschutzbehörde CNPD (cnpd.public.lu).']
     ],
@@ -162,7 +162,7 @@ const LEGAL_COPY = {
     s5Title: '5. Privacy Notice (GDPR) & Automated Self-Service Deletion',
     s5: [
       ['Data Processed:', 'Waiting List: email, pre-registration profile fields (name, gender, age, single status, optional avatar), consent timestamp, and referral code (stored privately). Member Accounts: email (passwordless Magic Link auth, private), public profile fields, photos, comments, AMS, and live presence.'],
-      ['EU Hosting & Cookieless Analytics (Umami):', 'Data is hosted on Google Firebase (EU region: europe-west1, Belgium). For basic aggregate analytics (page views and anonymous events like waitlist signups & shares), we use Umami Cloud (umami.is), a privacy-focused, cookieless tool that collects no personal data and sets no tracking cookies (Art. 6(1)(f) GDPR). Zero ad trackers, never sold.'],
+      ['EU Hosting & Cookieless Analytics (Counter):', 'Data is hosted on Google Firebase (EU region: europe-west1, Belgium). For basic aggregate analytics (page views), we use Counter (counter.dev), a privacy-focused, cookieless tool that collects no personal data and sets no tracking cookies (Art. 6(1)(f) GDPR). Zero ad trackers, never sold.'],
       ['Instant Automated Account Deletion:', 'Signed-in members can permanently delete their entire account and associated data at any time in one click under Settings → Permanently Delete Account — no manual request required.'],
       ['GDPR Rights:', 'You retain your rights of access, rectification, erasure, portability, withdrawal of consent, and the right to lodge a complaint with Luxembourg’s CNPD (cnpd.public.lu).']
     ],

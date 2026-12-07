@@ -3,7 +3,6 @@ import { createPortal } from 'react-dom';
 import { Share2, Link2, Check, Mail, MessageCircle, ExternalLink } from 'lucide-react';
 import { Capacitor } from '@capacitor/core';
 import { shareNative } from '../native/capacitor.js';
-import { trackEvent } from '../analytics.js';
 import { useI18n } from '../i18n.jsx';
 
 function FacebookIcon({ size = 14 }) {
@@ -93,7 +92,6 @@ export function ShareButton({
         document.body.removeChild(ta);
       }
       setCopied(true);
-      trackEvent('share-click', { channel: 'copy' });
       onToast?.(t('common.linkCopied'));
       setTimeout(() => {
         setCopied(false);
@@ -105,21 +103,18 @@ export function ShareButton({
   }
 
   function handleWhatsApp() {
-    trackEvent('share-click', { channel: 'whatsapp' });
     const waUrl = `https://wa.me/?text=${encodeURIComponent(`${shareText} ${shareUrl}`)}`;
     window.open(waUrl, '_blank', 'noopener,noreferrer');
     setOpen(false);
   }
 
   function handleFacebook() {
-    trackEvent('share-click', { channel: 'facebook' });
     const fbUrl = `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(shareUrl)}&quote=${encodeURIComponent(shareText)}`;
     window.open(fbUrl, '_blank', 'noopener,noreferrer');
     setOpen(false);
   }
 
   function handleMail() {
-    trackEvent('share-click', { channel: 'email' });
     const mailUrl = `mailto:?subject=${encodeURIComponent(title)}&body=${encodeURIComponent(`${shareText}\n\n${shareUrl}`)}`;
     window.location.href = mailUrl;
     setOpen(false);
@@ -127,7 +122,6 @@ export function ShareButton({
 
   async function handleNativeShare() {
     try {
-      trackEvent('share-click', { channel: 'native' });
       await shareNative({ title, text: shareText, url: shareUrl });
       setOpen(false);
     } catch (err) {

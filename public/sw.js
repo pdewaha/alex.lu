@@ -1,7 +1,7 @@
 /* ============================================================================
    alex.lu PWA Service Worker — App Shell Cache + iOS/Android Web Push
    ============================================================================ */
-const CACHE_NAME = 'alex-lu-pwa-v71';
+const CACHE_NAME = 'alex-lu-pwa-v72';
 const PRECACHE_URLS = [
   '/',
   '/manifest.webmanifest',
