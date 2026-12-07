@@ -1,0 +1,46 @@
+# Dependencies
+node_modules/
+functions/node_modules/
+
+# Build output & caches
+dist/
+.firebase/
+.vite/
+
+# Environment files (keep .env.example templates)
+.env
+.env.*
+!.env.example
+functions/.env
+functions/.env.*
+!functions/.env.example
+
+# Firebase debug logs & service accounts
+firebase-debug.log
+firebase-debug.*.log
+firestore-debug.log
+ui-debug.log
+*service-account*.json
+*serviceAccount*.json
+google-services.json
+GoogleService-Info.plist
+
+# Android / Capacitor build & local machine paths
+android/.gradle/
+android/build/
+android/app/build/
+android/capacitor-cordova-android-plugins/build/
+android/local.properties
+android/app/src/main/assets/public/
+*.keystore
+*.jks
+
+# Local agent / editor / OS files
+GEMINI.md
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.log
+*.tmp
+*.bak

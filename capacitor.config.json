@@ -1,0 +1,22 @@
+{
+  "appId": "lu.alex.app",
+  "appName": "alex.lu",
+  "webDir": "dist",
+  "server": {
+    "androidScheme": "https",
+    "hostname": "dev.alex.lu"
+  },
+  "plugins": {
+    "SplashScreen": {
+      "backgroundColor": "#111114",
+      "launchAutoHide": true,
+      "androidScaleType": "CENTER_CROP",
+      "showSpinner": false
+    },
+    "StatusBar": {
+      "style": "DARK",
+      "backgroundColor": "#111114",
+      "overlaysWebView": false
+    }
+  }
+}

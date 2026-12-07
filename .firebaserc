@@ -1,0 +1,7 @@
+{
+  "projects": {
+    "default": "alex-lu-dev",
+    "dev": "alex-lu-dev",
+    "prod": "alex-lu-prod"
+  }
+}

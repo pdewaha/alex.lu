@@ -1,0 +1,41 @@
+{
+  "rules": {
+    "avatars": {
+      "$uid": {
+        ".read": true,
+        ".write": "auth != null && auth.uid === $uid",
+        ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 1024"
+      }
+    },
+    "names": {
+      "$uid": {
+        ".read": true,
+        ".write": "auth != null && auth.uid === $uid",
+        ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 60"
+      }
+    },
+    "presence": {
+      "sessions": {
+        ".read": true,
+        "$sid": {
+          ".write": "!newData.exists() || (newData.hasChildren(['connectedAt']) && (!newData.child('uid').exists() || newData.child('uid').val() === null || (auth != null && newData.child('uid').val() === auth.uid)))",
+          ".validate": "newData.child('connectedAt').isNumber()"
+        }
+      }
+    },
+    "shoutbox": {
+      ".read": true,
+      ".indexOn": ["createdAt"],
+      "$postId": {
+        ".write": "auth != null && !data.exists() && newData.child('uid').val() === auth.uid",
+        ".validate": "newData.hasChildren(['uid', 'username', 'message', 'createdAt']) && newData.child('message').isString() && newData.child('message').val().length > 0 && newData.child('message').val().length <= 400 && newData.child('createdAt').isNumber()",
+        "hypes": {
+          "$uid": {
+            ".write": "auth != null && auth.uid === $uid && root.child('shoutbox/' + $postId).exists()",
+            ".validate": "newData.val() === true"
+          }
+        }
+      }
+    }
+  }
+}

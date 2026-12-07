@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 540">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#14062b"/>
+      <stop offset="100%" stop-color="#3a0a5e"/>
+    </linearGradient>
+    <radialGradient id="glow1" cx="25%" cy="30%" r="55%">
+      <stop offset="0%" stop-color="#00e5ff" stop-opacity="0.55"/>
+      <stop offset="100%" stop-color="#00e5ff" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glow2" cx="78%" cy="28%" r="55%">
+      <stop offset="0%" stop-color="#ff2a9d" stop-opacity="0.5"/>
+      <stop offset="100%" stop-color="#ff2a9d" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="flash" cx="50%" cy="60%" r="48%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="800" height="540" fill="url(#bg)"/>
+  <rect width="800" height="540" fill="url(#glow1)"/>
+  <rect width="800" height="540" fill="url(#glow2)"/>
+  <polygon points="140,0 260,0 520,540 310,540" fill="#00e5ff" opacity="0.16"/>
+  <polygon points="560,0 680,0 440,540 240,540" fill="#ff2a9d" opacity="0.16"/>
+  <polygon points="370,0 430,0 740,540 540,540" fill="#ffffff" opacity="0.08"/>
+  
+  
+  
+  <g>
+    <rect x="120" y="245" width="560" height="215" rx="14" fill="#121622" stroke="#00e5ff" stroke-width="2" opacity="0.95"/>
+    <circle cx="250" cy="352" r="72" fill="#07090f" stroke="#445" stroke-width="4"/>
+    <circle cx="250" cy="352" r="24" fill="#ff2a9d"/><circle cx="250" cy="352" r="5" fill="#fff"/>
+    <circle cx="550" cy="352" r="72" fill="#07090f" stroke="#445" stroke-width="4"/>
+    <circle cx="550" cy="352" r="24" fill="#00e5ff"/><circle cx="550" cy="352" r="5" fill="#fff"/>
+    <rect x="360" y="282" width="80" height="140" rx="6" fill="#1c2233"/>
+    <rect x="375" y="308" width="12" height="75" rx="3" fill="#334"/>
+    <rect x="413" y="308" width="12" height="75" rx="3" fill="#334"/>
+    <rect x="372" y="338" width="18" height="10" fill="#00e5ff"/>
+    <rect x="410" y="322" width="18" height="10" fill="#ff2a9d"/>
+  </g>
+  
+  
+  <rect width="800" height="540" fill="url(#flash)"/>
+  <g opacity="0.92">
+    <rect x="22" y="20" width="130" height="26" rx="4" fill="#002c7e" opacity="0.88"/>
+    <text x="34" y="38" font-family="Helvetica,Arial,sans-serif" font-size="13" font-weight="bold" fill="#ffffff">alex.lu</text>
+    <text x="95" y="38" font-family="monospace" font-size="12" fill="#ff9933">01:45</text>
+  </g>
+  <rect x="0" y="465" width="800" height="75" fill="#000" opacity="0.52"/>
+  <text x="28" y="502" font-family="Helvetica,Arial,sans-serif" font-size="24" font-weight="bold" fill="#ffffff" letter-spacing="1">VINYL SESSION</text>
+  <text x="28" y="524" font-family="Helvetica,Arial,sans-serif" font-size="12" fill="#ffbb66" letter-spacing="2">DJ CHAREL · ELECTRO / HOUSE</text>
+</svg>

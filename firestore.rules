@@ -1,0 +1,1414 @@
+rules_version = '2';
+
+// ===============================================================
+// Assumed Data Model — alex.lu (Luxembourg Nightlife Social Network)
+// ===============================================================
+//
+// This security rules file enforces the approved Cloud Firestore schema:
+//
+// Collection: users/{uid} (Public Profile — ZERO PII)
+// Document ID: Firebase Auth UID
+// Fields:
+//   - uid: string (required, immutable, == doc ID)
+//   - username: string (required, 2..32 chars)
+//   - usernameLower: string (required, 2..32 chars, ^[a-z0-9._-]{2,32}$, == username.lower())
+//   - displayName: string (required, 0..60 chars)
+//   - gender: string (required, 'm' | 'f' | '-')
+//   - age: int (required, 18..75)
+//   - homeTown: string (required, 0..80 chars)
+//   - profession: string (required, 0..80 chars)
+//   - bio: string (required, 0..500 chars)
+//   - avatarUrl: string (required, empty or valid https/http/assets URL <= 2048 chars)
+//   - isSingle: bool (required)
+//   - partnerPref: map (required, keys subset of [gender, ageRange, intention, looklike], values string <= 100)
+//   - views3d: int (required, >= 0, 0 on create, peer +1 only)
+//   - views7d: int (required, >= 0, 0 on create, peer +1 only)
+//   - views14d: int (required, >= 0, 0 on create, peer +1 only)
+//   - viewsTotal: int (required, >= 0, 0 on create, peer +1 only)
+//   - propsCount: int (required, >= 0, 0 on create, peer +1 only)
+//   - goingEventIds: list<string> (required, max 50 items, each added ID 1..128 chars)
+//   - goingThisWeekend: bool (required)
+//   - nextEvent: map | null (required, null or { id, title, where, startAt })
+//   - lastSeenAt: timestamp (required, recent when written)
+//   - createdAt: timestamp (required, immutable, recent on create)
+//
+// Collection: userPrivate/{uid} (Private PII & Badge Counts — Owner-Only)
+// Document ID: Firebase Auth UID
+// Fields:
+//   - email: string (required, immutable, valid email <= 254 chars, matches auth token on create)
+//   - unreadNotifs: int (required, >= 0, 0 on create)
+//   - unreadAms: int (required, >= 0, 0 on create)
+//   - pendingFriendCount: int (required, >= 0, 0 on create)
+//
+// Collection: usernames/{usernameLower} (Username Uniqueness Lock)
+// Document ID: lowercase handle ^[a-z0-9._-]{2,32}$
+// Fields:
+//   - uid: string (required, immutable, == auth.uid)
+//   - createdAt: timestamp (required, recent on create)
+//
+// Subcollection: users/{uid}/notifications/{notifId} (Owner-Only Read/Mark-Read/Delete)
+// Fields:
+//   - actorUid: string (required, immutable, == auth.uid, != uid)
+//   - actorName: string (required, immutable, 1..40 chars)
+//   - actorAvatar: string (required, immutable, optional media URL)
+//   - type: string (required, immutable, 'vibe_pic'|'vibe_user'|'guestbook'|'tag'|'friend_req'|'friend_accept'|'ams')
+//   - targetType: string (required, immutable, 'picture'|'user'|'ams')
+//   - targetId: string (required, immutable, 1..128 chars)
+//   - message: string (required, immutable, 1..240 chars)
+//   - read: bool (required, false on create, owner transitions false -> true)
+//   - createdAt: timestamp (required, immutable, recent on create)
+//
+// Subcollection: users/{uid}/guestbook/{entryId} (Public Read)
+// Fields:
+//   - authorUid: string (required, immutable, == auth.uid)
+//   - authorName: string (required, immutable, 1..40 chars)
+//   - authorAvatar: string (required, immutable, optional media URL)
+//   - comment: string (required, immutable, 1..500 chars)
+//   - answer: string (required, '' on create, 1..500 chars on owner update)
+//   - answeredAt: timestamp | null (required, null on create, recent timestamp on owner update)
+//   - createdAt: timestamp (required, immutable, recent on create)
+//   - hypeUids: list<string> (optional, [] on create, max 500, self-toggle only)
+//
+// Subcollection: users/{uid}/props/{propId} (Public Read)
+// Fields:
+//   - authorUid: string (required, == auth.uid, != uid)
+//   - authorName: string (required, 1..40 chars)
+//   - authorAvatar: string (required, optional media URL)
+//   - vibe: string (required, 'top' | 'cool' | 'love')
+//   - comment: string (required, 0..300 chars)
+//   - createdAt: timestamp (required, recent on create)
+//   - hypeUids: list<string> (optional, [] on create, max 500, self-toggle only)
+//
+// Subcollection: users/{uid}/fans/{visitorUid} (Public Read)
+// Document ID: visitor's Firebase Auth UID (!= uid)
+// Fields:
+//   - visitorUid: string (required, immutable, == visitorUid == auth.uid)
+//   - username: string (required, 1..40 chars)
+//   - avatarUrl: string (required, optional media URL)
+//   - age: int (required, 18..75)
+//   - gender: string (required, 'm' | 'f' | '-')
+//   - isSingle: bool (required)
+//   - visitedAt: timestamp (required, recent)
+//
+// Subcollection: users/{uid}/album/{picId} (Public Read, Owner Create/Delete)
+// Document ID: picture ID
+// Fields:
+//   - picId: string (required, == doc ID, 1..128 chars)
+//   - eventId: string (required, 1..128 chars)
+//   - eventName: string (required, 1..160 chars)
+//   - thumbUrl: string (required, valid media URL)
+//   - savedAt: timestamp (required, recent on create)
+//
+// Collection: locations/{locationId} (Public Read, Auth Create)
+// Fields:
+//   - name: string (required, 1..100 chars)
+//   - nameLower: string (required, 1..100 chars, == name.lower())
+//   - categoryId: int (required, 1..5)
+//   - address: string (required, 0..200 chars)
+//
+// Collection: events/{eventId} (Public Read, Auth Create & Bounded Aggregate Updates)
+// Fields:
+//   - name: string (required, immutable, 1..120 chars)
+//   - title: string (required, immutable, 1..180 chars)
+//   - locationId: string (required, immutable, 1..128 chars)
+//   - locationName: string (required, immutable, 1..100 chars)
+//   - categoryId: int (required, immutable, 1..5)
+//   - eventDate: timestamp (required, immutable)
+//   - dateKey: string (required, immutable, YYYY-MM-DD)
+//   - thumbUrl: string (required, optional media URL)
+//   - pictureCount: int (required, >= 0, 0 on create, +1 on upload)
+//   - contributorCount: int (required, >= 0, 0 on create, 0/+1 on upload)
+//   - contributors: list<map> (required, max 10 items of { uid, username, avatarUrl })
+//   - creatorUid: string | null (required, immutable, == auth.uid on client create)
+//   - viewsTotal: int (required, >= 0, 0 on create, +1 on view)
+//   - sourceUrl: string (required, immutable, '' or http(s) URL <= 2048 chars)
+//   - sourceName: string (required, immutable, 0..80 chars)
+//   - createdAt: timestamp (required, immutable, recent on create)
+//
+// Collection: pictures/{picId} (Public Read When hidden == false)
+// Fields:
+//   - seq: int (required, immutable, >= 1)
+//   - eventId: string (required, immutable, 1..128 chars, parent event must exist on create)
+//   - eventName: string (required, immutable, 1..160 chars)
+//   - eventDate: timestamp (required, immutable)
+//   - locationName: string (required, immutable, 1..100 chars)
+//   - categoryId: int (required, immutable, 1..5)
+//   - uploaderUid: string | null (required, immutable, == auth.uid on client create)
+//   - uploaderName: string (required, immutable, 1..40 chars)
+//   - uploaderAvatar: string (required, immutable, optional media URL)
+//   - imgUrl: string (required, immutable, valid media URL)
+//   - thumbUrl: string (required, immutable, valid media URL)
+//   - storagePath: string (required, immutable, scoped events/<id>/<file> on create)
+//   - caption: string (required, 0..220 chars, uploader-editable)
+//   - takenTime: string (required, immutable, '' or HH:MM)
+//   - hidden: bool (required, false on create, one-way false -> true GDPR takedown)
+//   - randomKey: number (required, immutable, 0..1)
+//   - views3d, views7d, views14d, viewsTotal: int (required, >= 0, 0 on create, +1 only)
+//   - likesTop, likesCool, likesLove, vibesTotal: int (required, >= 0, 0 on create, +1 only)
+//   - taggedUids: list<string> (required, max 50, self-toggle only)
+//   - taggedUsers: list<map> (required, max 50, synced with taggedUids, self-toggle only)
+//   - createdAt: timestamp (required, immutable, recent on create)
+//
+// Subcollection: pictures/{picId}/comments/{commentId} (Public Read)
+// Fields: authorUid, authorName, authorAvatar, vibe (''|'top'|'cool'|'love'), comment (1..500), createdAt,
+//         hypeUids (optional list<string>, [] on create, max 500, self-toggle only)
+//
+// Subcollection: pictures/{picId}/visitors/{visitorUid} (Public Read)
+// Fields: visitorUid, username, avatarUrl, age, gender, isSingle, visitedAt
+//
+// Subcollection: pictures/{picId}/flags/{flagId} (Reporter-Only Read, Immutable Audit Trail)
+// Fields: reporterUid, reason (1..300), createdAt
+//
+// Collection: agenda/{agendaId} (Public Read, Cron/Admin Create, Bounded RSVP Updates)
+// Fields:
+//   - startAt, dateKey, title, where, music, description, entryPrice, flyerUrl,
+//     linkedEventId, sourceUrl, sourceName, createdAt (all immutable)
+//   - attendeeCount: int (>= 0, ±1 on RSVP toggle)
+//   - singlesCount: int (>= 0, <= attendeeCount, 0/±1 on RSVP toggle)
+//   - attendeePreview: list<map> (max 15 items of { uid, username, isSingle }, self-toggle only)
+//
+// Subcollection: agenda/{agendaId}/going/{uid} (Public Read, Owner Create/Delete)
+// Fields: uid, username, avatarUrl, age, isSingle, createdAt
+//
+// Collection: friendships/{sortedUid1}_{sortedUid2} (Public Read)
+// Fields:
+//   - users: list<string> (required, immutable, length 2, sorted, pairId == users[0] + '_' + users[1])
+//   - requesterUid: string (required, immutable, in users, == auth.uid on create)
+//   - recipientUid: string (required, immutable, in users, != requesterUid)
+//   - status: string (required, 'pending' on create, recipient transitions 'pending' -> 'friend')
+//   - profiles: map (required, immutable, keys == users, each { username, avatarUrl, age })
+//   - updatedAt: timestamp (required, recent)
+//
+// Collection: ams/{msgId} (Participant-Only Read, Strictly Private)
+// Fields:
+//   - senderUid, senderName, senderAvatar, recipientUid, recipientName, recipientAvatar,
+//     subject (1..140), message (1..2000), attachment (null or { type, id }), createdAt (all immutable)
+//   - read: bool (false on create, recipient-updatable)
+//   - archived: bool (false on create, recipient-updatable)
+//   - deletedBySender: bool (false on create, sender one-way false -> true)
+//   - deletedByRecipient: bool (false on create, recipient one-way false -> true)
+//
+// Collection: viewBuckets/{type}_{id}_{YYYY-MM-DD} (Auth Read/Increment, TTL 21d)
+// Fields: targetType ('user'|'picture'), targetId, dateKey, views (int >= 1, +1 only), expireAt (timestamp <= +30d)
+//
+// Document: counters/global (Public Read, Auth Bounded +1 Updates)
+// Fields: pictureSeq, totalUsers, totalPictures, totalEvents (all int >= 0, +1 only)
+//
+// ===============================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Core Helper Functions
+    // ===============================================================
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isDocOwner() {
+      return isAuthenticated() && request.auth.uid == resource.data.uid;
+    }
+
+    function uidUnchanged() {
+      return !('uid' in request.resource.data) ||
+        request.resource.data.uid == request.auth.uid;
+    }
+
+    function uidNotModified() {
+      return !('uid' in request.resource.data) ||
+        request.resource.data.uid == resource.data.uid;
+    }
+
+    function hasRequiredFields(data, fields) {
+      return data.keys().hasAll(fields);
+    }
+
+    function hasOnlyAllowedFields(data, fields) {
+      return data.keys().hasOnly(fields);
+    }
+
+    function hasExactFields(data, fields) {
+      return hasOnlyAllowedFields(data, fields) && hasRequiredFields(data, fields);
+    }
+
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    function isValidString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isValidEmail(email) {
+      return email is string &&
+        email.size() <= 254 &&
+        email.matches('^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$');
+    }
+
+    function isValidUrl(url) {
+      return url is string &&
+        url.size() <= 2048 &&
+        (url.matches('^https://.*') || url.matches('^http://.*'));
+    }
+
+    function isValidOptionalUrl(url) {
+      return url is string && (url == '' || isValidUrl(url));
+    }
+
+    function isValidMediaUrl(url) {
+      return url is string &&
+        url.size() > 0 &&
+        url.size() <= 2048 &&
+        !url.matches('.*\\.\\..*') &&
+        (
+          url.matches('^https://.*') ||
+          url.matches('^http://.*') ||
+          url.matches('^/assets/[a-zA-Z0-9._/-]+$')
+        );
+    }
+
+    function isValidOptionalMediaUrl(url) {
+      return url is string && (url == '' || isValidMediaUrl(url));
+    }
+
+    function isValidDateKey(dateKey) {
+      return dateKey is string && dateKey.matches('^\\d{4}-\\d{2}-\\d{2}$');
+    }
+
+    function isValidHandle(handle) {
+      return handle is string && handle.matches('^[a-z0-9._-]{2,32}$');
+    }
+
+    function isRecent(ts) {
+      return ts is timestamp &&
+        ts > request.time - duration.value(5, 'm') &&
+        ts <= request.time;
+    }
+
+    function isNonNegInt(val) {
+      return val is int && val >= 0;
+    }
+
+    function isValidAge(age) {
+      return age is int && age >= 18 && age <= 75;
+    }
+
+    function isValidGender(gender) {
+      return gender is string && gender in ['m', 'f', '-'];
+    }
+
+    function isValidCategoryId(catId) {
+      return catId is int && catId >= 1 && catId <= 5;
+    }
+
+    function isValidVibe(vibe) {
+      return vibe is string && vibe in ['top', 'cool', 'love'];
+    }
+
+    function isZeroOrPlusOne(oldVal, newVal) {
+      return newVal == oldVal || newVal == oldVal + 1;
+    }
+
+    function isValidStoragePath(path) {
+      return path is string &&
+        path.size() > 0 &&
+        path.size() <= 260 &&
+        !path.matches('.*\\.\\..*') &&
+        path.matches('^events/[a-zA-Z0-9_-]+/[a-zA-Z0-9._-]+$');
+    }
+
+    // ===============================================================
+    // Domain Validators (Called on BOTH create and update)
+    // ===============================================================
+
+    function isValidPartnerPref(pref) {
+      return pref is map &&
+        pref.keys().hasOnly(['gender', 'ageRange', 'intention', 'looklike']) &&
+        (!('gender' in pref) || isValidString(pref.gender, 0, 100)) &&
+        (!('ageRange' in pref) || isValidString(pref.ageRange, 0, 100)) &&
+        (!('intention' in pref) || isValidString(pref.intention, 0, 100)) &&
+        (!('looklike' in pref) || isValidString(pref.looklike, 0, 100));
+    }
+
+    function isValidNextEvent(nextEv) {
+      return nextEv == null || (
+        nextEv is map &&
+        hasExactFields(nextEv, ['id', 'title', 'where', 'startAt']) &&
+        isValidString(nextEv.id, 1, 128) &&
+        isValidString(nextEv.title, 1, 160) &&
+        isValidString(nextEv.where, 0, 160) &&
+        nextEv.startAt is timestamp
+      );
+    }
+
+    function isValidUser(data, uid) {
+      return hasExactFields(data, [
+          'uid', 'username', 'usernameLower', 'displayName', 'gender', 'age',
+          'homeTown', 'profession', 'bio', 'avatarUrl', 'isSingle', 'partnerPref',
+          'views3d', 'views7d', 'views14d', 'viewsTotal', 'propsCount',
+          'goingEventIds', 'goingThisWeekend', 'nextEvent', 'lastSeenAt', 'createdAt'
+        ]) &&
+        data.uid == uid &&
+        isValidString(data.username, 2, 32) &&
+        isValidHandle(data.usernameLower) &&
+        data.username.lower() == data.usernameLower &&
+        isValidString(data.displayName, 0, 60) &&
+        isValidGender(data.gender) &&
+        isValidAge(data.age) &&
+        isValidString(data.homeTown, 0, 80) &&
+        isValidString(data.profession, 0, 80) &&
+        isValidString(data.bio, 0, 500) &&
+        isValidOptionalMediaUrl(data.avatarUrl) &&
+        data.isSingle is bool &&
+        isValidPartnerPref(data.partnerPref) &&
+        isNonNegInt(data.views3d) &&
+        isNonNegInt(data.views7d) &&
+        isNonNegInt(data.views14d) &&
+        isNonNegInt(data.viewsTotal) &&
+        isNonNegInt(data.propsCount) &&
+        data.goingEventIds is list &&
+        data.goingEventIds.size() <= 50 &&
+        data.goingThisWeekend is bool &&
+        isValidNextEvent(data.nextEvent) &&
+        data.lastSeenAt is timestamp &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidGoingEventIdsUpdate(oldList, newList) {
+      let added = newList.removeAll(oldList);
+      return added.size() == 0 || (
+        added.size() == 1 &&
+        isValidString(added[0], 1, 128)
+      );
+    }
+
+    function isValidViewsIncrement(oldData, newData) {
+      let affected = newData.diff(oldData).affectedKeys();
+      return affected.hasOnly(['views3d', 'views7d', 'views14d', 'viewsTotal']) &&
+        affected.size() > 0 &&
+        isZeroOrPlusOne(oldData.views3d, newData.views3d) &&
+        isZeroOrPlusOne(oldData.views7d, newData.views7d) &&
+        isZeroOrPlusOne(oldData.views14d, newData.views14d) &&
+        isZeroOrPlusOne(oldData.viewsTotal, newData.viewsTotal);
+    }
+
+    function isValidUserPrivate(data) {
+      return hasExactFields(data, [
+          'email', 'unreadNotifs', 'unreadAms', 'pendingFriendCount'
+        ]) &&
+        isValidEmail(data.email) &&
+        isNonNegInt(data.unreadNotifs) &&
+        isNonNegInt(data.unreadAms) &&
+        isNonNegInt(data.pendingFriendCount);
+    }
+
+    function isValidUsernameReservation(data) {
+      return hasExactFields(data, ['uid', 'createdAt']) &&
+        isValidString(data.uid, 1, 128) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidNotification(data) {
+      return hasExactFields(data, [
+          'actorUid', 'actorName', 'actorAvatar', 'type',
+          'targetType', 'targetId', 'message', 'read', 'createdAt'
+        ]) &&
+        isValidString(data.actorUid, 1, 128) &&
+        isValidString(data.actorName, 1, 40) &&
+        isValidOptionalMediaUrl(data.actorAvatar) &&
+        data.type in ['vibe_pic', 'vibe_user', 'guestbook', 'tag', 'friend_req', 'friend_accept', 'ams'] &&
+        data.targetType in ['picture', 'user', 'ams'] &&
+        isValidString(data.targetId, 1, 128) &&
+        isValidString(data.message, 1, 240) &&
+        data.read is bool &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidOptionalHypeUids(data) {
+      return !('hypeUids' in data) || (
+        data.hypeUids is list &&
+        data.hypeUids.size() <= 500
+      );
+    }
+
+    function isValidHypeUidsOnCreate(data) {
+      return !('hypeUids' in data) || (
+        data.hypeUids is list &&
+        data.hypeUids.size() == 0
+      );
+    }
+
+    function isValidHypeAdd(oldList, newList) {
+      let uid = request.auth.uid;
+      let oldSet = oldList.toSet();
+      let newSet = newList.toSet();
+      let addedSet = newSet.difference(oldSet);
+      return !(uid in oldList) &&
+        uid in newList &&
+        newList.size() == oldList.size() + 1 &&
+        newList.size() <= 500 &&
+        newSet.size() == oldSet.size() + 1 &&
+        oldSet.difference(newSet).size() == 0 &&
+        addedSet.size() == 1 &&
+        uid in addedSet &&
+        oldList.removeAll(newList).size() == 0 &&
+        newList.removeAll(oldList) == [uid];
+    }
+
+    function isValidHypeRemove(oldList, newList) {
+      let uid = request.auth.uid;
+      let oldSet = oldList.toSet();
+      let newSet = newList.toSet();
+      let removedSet = oldSet.difference(newSet);
+      return uid in oldList &&
+        !(uid in newList) &&
+        newList.size() == oldList.size() - 1 &&
+        newList.size() <= 500 &&
+        oldSet.size() == newSet.size() + 1 &&
+        newSet.difference(oldSet).size() == 0 &&
+        removedSet.size() == 1 &&
+        uid in removedSet &&
+        newList.removeAll(oldList).size() == 0 &&
+        oldList.removeAll(newList) == [uid];
+    }
+
+    function isValidHypeToggle(oldData, newData) {
+      let affected = newData.diff(oldData).affectedKeys();
+      let oldList = ('hypeUids' in oldData && oldData.hypeUids is list) ? oldData.hypeUids : [];
+      return affected.hasOnly(['hypeUids']) &&
+        'hypeUids' in newData &&
+        newData.hypeUids is list &&
+        (
+          isValidHypeAdd(oldList, newData.hypeUids) ||
+          isValidHypeRemove(oldList, newData.hypeUids)
+        );
+    }
+
+    function isValidGuestbookEntry(data) {
+      return hasRequiredFields(data, [
+          'authorUid', 'authorName', 'authorAvatar',
+          'comment', 'answer', 'answeredAt', 'createdAt'
+        ]) &&
+        hasOnlyAllowedFields(data, [
+          'authorUid', 'authorName', 'authorAvatar',
+          'comment', 'answer', 'answeredAt', 'createdAt', 'hypeUids'
+        ]) &&
+        isValidString(data.authorUid, 1, 128) &&
+        isValidString(data.authorName, 1, 40) &&
+        isValidOptionalMediaUrl(data.authorAvatar) &&
+        isValidString(data.comment, 1, 500) &&
+        isValidString(data.answer, 0, 500) &&
+        (data.answeredAt == null || data.answeredAt is timestamp) &&
+        data.createdAt is timestamp &&
+        isValidOptionalHypeUids(data);
+    }
+
+    function isValidUserProp(data) {
+      return hasRequiredFields(data, [
+          'authorUid', 'authorName', 'authorAvatar', 'vibe', 'comment', 'createdAt'
+        ]) &&
+        hasOnlyAllowedFields(data, [
+          'authorUid', 'authorName', 'authorAvatar', 'vibe', 'comment', 'createdAt', 'hypeUids'
+        ]) &&
+        isValidString(data.authorUid, 1, 128) &&
+        isValidString(data.authorName, 1, 40) &&
+        isValidOptionalMediaUrl(data.authorAvatar) &&
+        isValidVibe(data.vibe) &&
+        isValidString(data.comment, 0, 300) &&
+        data.createdAt is timestamp &&
+        isValidOptionalHypeUids(data);
+    }
+
+    function isValidFanVisit(data, visitorUid) {
+      return hasExactFields(data, [
+          'visitorUid', 'username', 'avatarUrl', 'age', 'gender', 'isSingle', 'visitedAt'
+        ]) &&
+        data.visitorUid == visitorUid &&
+        isValidString(data.username, 1, 40) &&
+        isValidOptionalMediaUrl(data.avatarUrl) &&
+        isValidAge(data.age) &&
+        isValidGender(data.gender) &&
+        data.isSingle is bool &&
+        data.visitedAt is timestamp;
+    }
+
+    function isValidAlbumItem(data, picId) {
+      return hasExactFields(data, [
+          'picId', 'eventId', 'eventName', 'thumbUrl', 'savedAt'
+        ]) &&
+        data.picId == picId &&
+        isValidString(data.picId, 1, 128) &&
+        isValidString(data.eventId, 1, 128) &&
+        isValidString(data.eventName, 1, 160) &&
+        isValidMediaUrl(data.thumbUrl) &&
+        data.savedAt is timestamp;
+    }
+
+    function isValidLocation(data) {
+      return hasExactFields(data, ['name', 'nameLower', 'categoryId', 'address']) &&
+        isValidString(data.name, 1, 100) &&
+        isValidString(data.nameLower, 1, 100) &&
+        data.name.lower() == data.nameLower &&
+        isValidCategoryId(data.categoryId) &&
+        isValidString(data.address, 0, 200);
+    }
+
+    function isValidCompactUserEntry(entry) {
+      return entry is map &&
+        hasExactFields(entry, ['uid', 'username', 'avatarUrl']) &&
+        entry.uid == request.auth.uid &&
+        isValidString(entry.username, 1, 40) &&
+        isValidOptionalMediaUrl(entry.avatarUrl);
+    }
+
+    function isValidEvent(data) {
+      return hasExactFields(data, [
+          'name', 'title', 'locationId', 'locationName', 'categoryId',
+          'eventDate', 'dateKey', 'thumbUrl', 'pictureCount',
+          'contributorCount', 'contributors', 'creatorUid',
+          'viewsTotal', 'sourceUrl', 'sourceName', 'createdAt'
+        ]) &&
+        isValidString(data.name, 1, 120) &&
+        isValidString(data.title, 1, 180) &&
+        isValidString(data.locationId, 1, 128) &&
+        isValidString(data.locationName, 1, 100) &&
+        isValidCategoryId(data.categoryId) &&
+        data.eventDate is timestamp &&
+        isValidDateKey(data.dateKey) &&
+        isValidOptionalMediaUrl(data.thumbUrl) &&
+        isNonNegInt(data.pictureCount) &&
+        isNonNegInt(data.contributorCount) &&
+        data.contributors is list &&
+        data.contributors.size() <= 10 &&
+        (data.creatorUid == null || isValidString(data.creatorUid, 1, 128)) &&
+        isNonNegInt(data.viewsTotal) &&
+        isValidOptionalUrl(data.sourceUrl) &&
+        isValidString(data.sourceName, 0, 80) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidEventContributorsAppend(oldList, newList) {
+      let added = newList.removeAll(oldList);
+      return newList == oldList || (
+        newList.size() == oldList.size() + 1 &&
+        newList.hasAll(oldList) &&
+        added.size() == 1 &&
+        isValidCompactUserEntry(added[0])
+      );
+    }
+
+    function isValidEventUploadAggregateUpdate(oldData, newData) {
+      let affected = newData.diff(oldData).affectedKeys();
+      return affected.hasOnly(['pictureCount', 'thumbUrl', 'contributorCount', 'contributors']) &&
+        newData.pictureCount == oldData.pictureCount + 1 &&
+        isZeroOrPlusOne(oldData.contributorCount, newData.contributorCount) &&
+        isValidEventContributorsAppend(oldData.contributors, newData.contributors) &&
+        (!('thumbUrl' in affected) || isValidMediaUrl(newData.thumbUrl));
+    }
+
+    function isValidPicture(data) {
+      return hasExactFields(data, [
+          'seq', 'eventId', 'eventName', 'eventDate', 'locationName', 'categoryId',
+          'uploaderUid', 'uploaderName', 'uploaderAvatar',
+          'imgUrl', 'thumbUrl', 'storagePath', 'caption', 'takenTime',
+          'hidden', 'randomKey',
+          'views3d', 'views7d', 'views14d', 'viewsTotal',
+          'likesTop', 'likesCool', 'likesLove', 'vibesTotal',
+          'taggedUids', 'taggedUsers', 'createdAt'
+        ]) &&
+        data.seq is int && data.seq >= 1 &&
+        isValidString(data.eventId, 1, 128) &&
+        isValidString(data.eventName, 1, 160) &&
+        data.eventDate is timestamp &&
+        isValidString(data.locationName, 1, 100) &&
+        isValidCategoryId(data.categoryId) &&
+        (data.uploaderUid == null || isValidString(data.uploaderUid, 1, 128)) &&
+        isValidString(data.uploaderName, 1, 40) &&
+        isValidOptionalMediaUrl(data.uploaderAvatar) &&
+        isValidMediaUrl(data.imgUrl) &&
+        isValidMediaUrl(data.thumbUrl) &&
+        (data.storagePath == '' || isValidStoragePath(data.storagePath)) &&
+        isValidString(data.caption, 0, 220) &&
+        (data.takenTime == '' || (data.takenTime is string && data.takenTime.matches('^([01]\\d|2[0-3]):[0-5]\\d$'))) &&
+        data.hidden is bool &&
+        data.randomKey is number && data.randomKey >= 0 && data.randomKey <= 1 &&
+        isNonNegInt(data.views3d) &&
+        isNonNegInt(data.views7d) &&
+        isNonNegInt(data.views14d) &&
+        isNonNegInt(data.viewsTotal) &&
+        isNonNegInt(data.likesTop) &&
+        isNonNegInt(data.likesCool) &&
+        isNonNegInt(data.likesLove) &&
+        isNonNegInt(data.vibesTotal) &&
+        data.vibesTotal == data.likesTop + data.likesCool + data.likesLove &&
+        data.taggedUids is list &&
+        data.taggedUids.size() <= 50 &&
+        data.taggedUsers is list &&
+        data.taggedUsers.size() == data.taggedUids.size() &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidSelfTagAdd(oldData, newData) {
+      let uid = request.auth.uid;
+      let oldSet = oldData.taggedUids.toSet();
+      let newSet = newData.taggedUids.toSet();
+      let addedSet = newSet.difference(oldSet);
+      let addedUsers = newData.taggedUsers.removeAll(oldData.taggedUsers);
+      return !(uid in oldData.taggedUids) &&
+        uid in newData.taggedUids &&
+        newData.taggedUids.size() == oldData.taggedUids.size() + 1 &&
+        newSet.size() == oldSet.size() + 1 &&
+        oldSet.difference(newSet).size() == 0 &&
+        addedSet.size() == 1 &&
+        uid in addedSet &&
+        newData.taggedUsers.size() == oldData.taggedUsers.size() + 1 &&
+        newData.taggedUsers.hasAll(oldData.taggedUsers) &&
+        addedUsers.size() == 1 &&
+        isValidCompactUserEntry(addedUsers[0]);
+    }
+
+    function isValidSelfTagRemove(oldData, newData) {
+      let uid = request.auth.uid;
+      let oldSet = oldData.taggedUids.toSet();
+      let newSet = newData.taggedUids.toSet();
+      let removedSet = oldSet.difference(newSet);
+      let removedUsers = oldData.taggedUsers.removeAll(newData.taggedUsers);
+      return uid in oldData.taggedUids &&
+        !(uid in newData.taggedUids) &&
+        newData.taggedUids.size() == oldData.taggedUids.size() - 1 &&
+        oldSet.size() == newSet.size() + 1 &&
+        newSet.difference(oldSet).size() == 0 &&
+        removedSet.size() == 1 &&
+        uid in removedSet &&
+        newData.taggedUsers.size() == oldData.taggedUsers.size() - 1 &&
+        oldData.taggedUsers.hasAll(newData.taggedUsers) &&
+        removedUsers.size() == 1 &&
+        removedUsers[0] is map &&
+        removedUsers[0].uid == uid;
+    }
+
+    function isValidSelfTagToggle(oldData, newData) {
+      let affected = newData.diff(oldData).affectedKeys();
+      return affected.hasOnly(['taggedUids', 'taggedUsers']) &&
+        affected.hasAll(['taggedUids', 'taggedUsers']) &&
+        (isValidSelfTagAdd(oldData, newData) || isValidSelfTagRemove(oldData, newData));
+    }
+
+    function isValidPictureVibeIncrement(oldData, newData) {
+      let affected = newData.diff(oldData).affectedKeys();
+      return affected.hasOnly(['likesTop', 'likesCool', 'likesLove', 'vibesTotal']) &&
+        newData.vibesTotal == oldData.vibesTotal + 1 &&
+        (
+          (newData.likesTop == oldData.likesTop + 1 && newData.likesCool == oldData.likesCool && newData.likesLove == oldData.likesLove) ||
+          (newData.likesCool == oldData.likesCool + 1 && newData.likesTop == oldData.likesTop && newData.likesLove == oldData.likesLove) ||
+          (newData.likesLove == oldData.likesLove + 1 && newData.likesTop == oldData.likesTop && newData.likesCool == oldData.likesCool)
+        );
+    }
+
+    function isValidPictureComment(data) {
+      return hasRequiredFields(data, [
+          'authorUid', 'authorName', 'authorAvatar', 'vibe', 'comment', 'createdAt'
+        ]) &&
+        hasOnlyAllowedFields(data, [
+          'authorUid', 'authorName', 'authorAvatar', 'vibe', 'comment', 'createdAt', 'hypeUids'
+        ]) &&
+        isValidString(data.authorUid, 1, 128) &&
+        isValidString(data.authorName, 1, 40) &&
+        isValidOptionalMediaUrl(data.authorAvatar) &&
+        data.vibe in ['', 'top', 'cool', 'love'] &&
+        isValidString(data.comment, 1, 500) &&
+        data.createdAt is timestamp &&
+        isValidOptionalHypeUids(data);
+    }
+
+    function isValidPictureFlag(data) {
+      return hasExactFields(data, ['reporterUid', 'reason', 'createdAt']) &&
+        isValidString(data.reporterUid, 1, 128) &&
+        isValidString(data.reason, 1, 300) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidAgenda(data) {
+      return hasExactFields(data, [
+          'startAt', 'dateKey', 'title', 'where', 'music', 'description',
+          'entryPrice', 'flyerUrl', 'linkedEventId', 'sourceUrl', 'sourceName',
+          'attendeeCount', 'singlesCount', 'attendeePreview', 'createdAt'
+        ]) &&
+        data.startAt is timestamp &&
+        isValidDateKey(data.dateKey) &&
+        isValidString(data.title, 1, 160) &&
+        isValidString(data.where, 1, 160) &&
+        isValidString(data.music, 0, 240) &&
+        isValidString(data.description, 0, 1000) &&
+        data.entryPrice is number && data.entryPrice >= 0 && data.entryPrice <= 10000 &&
+        isValidOptionalMediaUrl(data.flyerUrl) &&
+        (data.linkedEventId == null || isValidString(data.linkedEventId, 1, 128)) &&
+        isValidOptionalUrl(data.sourceUrl) &&
+        isValidString(data.sourceName, 0, 80) &&
+        isNonNegInt(data.attendeeCount) &&
+        isNonNegInt(data.singlesCount) &&
+        data.singlesCount <= data.attendeeCount &&
+        data.attendeePreview is list &&
+        data.attendeePreview.size() <= 15 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidAgendaPreviewAdd(oldList, newList) {
+      let added = newList.removeAll(oldList);
+      return newList == oldList || (
+        newList.size() == oldList.size() + 1 &&
+        newList.hasAll(oldList) &&
+        added.size() == 1 &&
+        added[0] is map &&
+        hasExactFields(added[0], ['uid', 'username', 'isSingle']) &&
+        added[0].uid == request.auth.uid &&
+        isValidString(added[0].username, 1, 40) &&
+        added[0].isSingle is bool
+      );
+    }
+
+    function isValidAgendaPreviewRemove(oldList, newList) {
+      let removed = oldList.removeAll(newList);
+      return newList == oldList || (
+        newList.size() == oldList.size() - 1 &&
+        oldList.hasAll(newList) &&
+        removed.size() == 1 &&
+        removed[0] is map &&
+        removed[0].uid == request.auth.uid
+      );
+    }
+
+    function isValidAgendaRsvpUpdate(agendaId, oldData, newData) {
+      let affected = newData.diff(oldData).affectedKeys();
+      return affected.hasOnly(['attendeeCount', 'singlesCount', 'attendeePreview']) &&
+        (
+          (
+            newData.attendeeCount == oldData.attendeeCount + 1 &&
+            isZeroOrPlusOne(oldData.singlesCount, newData.singlesCount) &&
+            isValidAgendaPreviewAdd(oldData.attendeePreview, newData.attendeePreview) &&
+            existsAfter(/databases/$(database)/documents/agenda/$(agendaId)/going/$(request.auth.uid))
+          ) || (
+            newData.attendeeCount == oldData.attendeeCount - 1 &&
+            (newData.singlesCount == oldData.singlesCount || newData.singlesCount == oldData.singlesCount - 1) &&
+            isValidAgendaPreviewRemove(oldData.attendeePreview, newData.attendeePreview) &&
+            !existsAfter(/databases/$(database)/documents/agenda/$(agendaId)/going/$(request.auth.uid))
+          )
+        );
+    }
+
+    function isValidAgendaGoing(data, uid) {
+      return hasExactFields(data, [
+          'uid', 'username', 'avatarUrl', 'age', 'isSingle', 'createdAt'
+        ]) &&
+        data.uid == uid &&
+        isValidString(data.username, 1, 40) &&
+        isValidOptionalMediaUrl(data.avatarUrl) &&
+        isValidAge(data.age) &&
+        data.isSingle is bool &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidFriendProfile(profile) {
+      return profile is map &&
+        hasExactFields(profile, ['username', 'avatarUrl', 'age']) &&
+        isValidString(profile.username, 1, 40) &&
+        isValidOptionalMediaUrl(profile.avatarUrl) &&
+        isValidAge(profile.age);
+    }
+
+    function isValidFriendship(data, pairId) {
+      return hasExactFields(data, [
+          'users', 'requesterUid', 'recipientUid', 'status', 'profiles', 'updatedAt'
+        ]) &&
+        data.users is list &&
+        data.users.size() == 2 &&
+        isValidString(data.users[0], 1, 128) &&
+        isValidString(data.users[1], 1, 128) &&
+        data.users[0] < data.users[1] &&
+        pairId == data.users[0] + '_' + data.users[1] &&
+        data.requesterUid in data.users &&
+        data.recipientUid in data.users &&
+        data.requesterUid != data.recipientUid &&
+        data.status in ['pending', 'friend'] &&
+        data.profiles is map &&
+        data.profiles.keys().hasOnly(data.users) &&
+        data.profiles.keys().hasAll(data.users) &&
+        isValidFriendProfile(data.profiles[data.users[0]]) &&
+        isValidFriendProfile(data.profiles[data.users[1]]) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAmsAttachment(att) {
+      return att == null || (
+        att is map &&
+        hasExactFields(att, ['type', 'id']) &&
+        att.type in ['picture', 'event', 'agenda', 'user'] &&
+        isValidString(att.id, 1, 128)
+      );
+    }
+
+    function isValidAmsMessage(data) {
+      return hasExactFields(data, [
+          'senderUid', 'senderName', 'senderAvatar',
+          'recipientUid', 'recipientName', 'recipientAvatar',
+          'subject', 'message', 'attachment',
+          'read', 'archived', 'deletedBySender', 'deletedByRecipient', 'createdAt'
+        ]) &&
+        isValidString(data.senderUid, 1, 128) &&
+        isValidString(data.senderName, 1, 40) &&
+        isValidOptionalMediaUrl(data.senderAvatar) &&
+        isValidString(data.recipientUid, 1, 128) &&
+        isValidString(data.recipientName, 1, 40) &&
+        isValidOptionalMediaUrl(data.recipientAvatar) &&
+        data.senderUid != data.recipientUid &&
+        isValidString(data.subject, 1, 140) &&
+        isValidString(data.message, 1, 2000) &&
+        isValidAmsAttachment(data.attachment) &&
+        data.read is bool &&
+        data.archived is bool &&
+        data.deletedBySender is bool &&
+        data.deletedByRecipient is bool &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidViewBucket(data, bucketId) {
+      return hasExactFields(data, [
+          'targetType', 'targetId', 'dateKey', 'views', 'expireAt'
+        ]) &&
+        data.targetType in ['user', 'picture'] &&
+        isValidString(data.targetId, 1, 128) &&
+        isValidDateKey(data.dateKey) &&
+        bucketId == data.targetType + '_' + data.targetId + '_' + data.dateKey &&
+        data.views is int && data.views >= 1 &&
+        data.expireAt is timestamp &&
+        data.expireAt > request.time &&
+        data.expireAt <= request.time + duration.value(30, 'd');
+    }
+
+    function isValidGlobalCounters(data) {
+      return hasExactFields(data, [
+          'pictureSeq', 'totalUsers', 'totalPictures', 'totalEvents'
+        ]) &&
+        isNonNegInt(data.pictureSeq) &&
+        isNonNegInt(data.totalUsers) &&
+        isNonNegInt(data.totalPictures) &&
+        isNonNegInt(data.totalEvents);
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
+
+    // 1. Public Member & Single Profiles (Zero PII — email lives in userPrivate)
+    match /users/{uid} {
+      allow read: if true;
+
+      allow create: if isOwner(uid) &&
+        uidUnchanged() &&
+        isValidUser(request.resource.data, uid) &&
+        request.resource.data.views3d == 0 &&
+        request.resource.data.views7d == 0 &&
+        request.resource.data.views14d == 0 &&
+        request.resource.data.viewsTotal == 0 &&
+        request.resource.data.propsCount == 0 &&
+        request.resource.data.goingEventIds.size() == 0 &&
+        request.resource.data.goingThisWeekend == false &&
+        request.resource.data.nextEvent == null &&
+        isRecent(request.resource.data.createdAt) &&
+        isRecent(request.resource.data.lastSeenAt);
+
+      allow update: if isAuthenticated() &&
+        uidNotModified() &&
+        isValidUser(request.resource.data, uid) &&
+        areImmutableFieldsUnchanged(['uid', 'createdAt']) &&
+        (
+          // Path A: Profile owner editing safe profile fields (cannot inflate views* or propsCount)
+          (
+            isOwner(uid) &&
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+              'username', 'usernameLower', 'displayName', 'gender', 'age',
+              'homeTown', 'profession', 'bio', 'avatarUrl', 'isSingle', 'partnerPref',
+              'goingEventIds', 'goingThisWeekend', 'nextEvent', 'lastSeenAt'
+            ]) &&
+            isValidGoingEventIdsUpdate(resource.data.goingEventIds, request.resource.data.goingEventIds) &&
+            (
+              !('lastSeenAt' in request.resource.data.diff(resource.data).affectedKeys()) ||
+              isRecent(request.resource.data.lastSeenAt)
+            )
+          ) ||
+          // Path B: Signed-in peer incrementing propsCount strictly by +1
+          (
+            request.auth.uid != uid &&
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly(['propsCount']) &&
+            request.resource.data.propsCount == resource.data.propsCount + 1
+          ) ||
+          // Path C: Signed-in peer incrementing views3d/7d/14d/Total strictly by +1
+          (
+            request.auth.uid != uid &&
+            isValidViewsIncrement(resource.data, request.resource.data)
+          )
+        );
+
+      allow delete: if false;
+
+      // 1a. Private Notification Bell Feed (Owner-only read/mark-read/delete; peer create unread)
+      match /notifications/{notifId} {
+        allow read: if isOwner(uid);
+
+        allow create: if isAuthenticated() &&
+          request.auth.uid != uid &&
+          exists(/databases/$(database)/documents/users/$(uid)) &&
+          isValidNotification(request.resource.data) &&
+          request.resource.data.actorUid == request.auth.uid &&
+          request.resource.data.read == false &&
+          isRecent(request.resource.data.createdAt);
+
+        allow update: if isOwner(uid) &&
+          isValidNotification(request.resource.data) &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read']) &&
+          resource.data.read == false &&
+          request.resource.data.read == true;
+
+        allow delete: if isOwner(uid);
+      }
+
+      // 1b. Profile Guestbook (Public read; auth create; owner reply or auth self-toggle hype; owner delete)
+      match /guestbook/{entryId} {
+        allow read: if true;
+
+        allow create: if isAuthenticated() &&
+          exists(/databases/$(database)/documents/users/$(uid)) &&
+          isValidGuestbookEntry(request.resource.data) &&
+          isValidHypeUidsOnCreate(request.resource.data) &&
+          request.resource.data.authorUid == request.auth.uid &&
+          request.resource.data.answer == '' &&
+          request.resource.data.answeredAt == null &&
+          isRecent(request.resource.data.createdAt);
+
+        allow update: if isAuthenticated() &&
+          isValidGuestbookEntry(request.resource.data) &&
+          areImmutableFieldsUnchanged([
+            'authorUid', 'authorName', 'authorAvatar', 'comment', 'createdAt'
+          ]) &&
+          (
+            // Path A: Profile owner replying to guestbook entry
+            (
+              isOwner(uid) &&
+              request.resource.data.diff(resource.data).affectedKeys().hasOnly(['answer', 'answeredAt']) &&
+              request.resource.data.answer.size() > 0 &&
+              request.resource.data.answeredAt is timestamp &&
+              isRecent(request.resource.data.answeredAt)
+            ) ||
+            // Path B: Any signed-in user self-toggling their own UID in hypeUids
+            isValidHypeToggle(resource.data, request.resource.data)
+          );
+
+        allow delete: if isOwner(uid);
+      }
+
+      // 1c. Profile Props / Vibes (Public read; non-owner auth create; auth self-toggle hype)
+      match /props/{propId} {
+        allow read: if true;
+
+        allow create: if isAuthenticated() &&
+          request.auth.uid != uid &&
+          exists(/databases/$(database)/documents/users/$(uid)) &&
+          isValidUserProp(request.resource.data) &&
+          isValidHypeUidsOnCreate(request.resource.data) &&
+          request.resource.data.authorUid == request.auth.uid &&
+          isRecent(request.resource.data.createdAt);
+
+        allow update: if isAuthenticated() &&
+          isValidUserProp(request.resource.data) &&
+          areImmutableFieldsUnchanged([
+            'authorUid', 'authorName', 'authorAvatar', 'vibe', 'comment', 'createdAt'
+          ]) &&
+          isValidHypeToggle(resource.data, request.resource.data);
+
+        allow delete: if false;
+      }
+
+      // 1d. Profile Recent Visitors / Fans (Public read; visitor creates/updates own visit)
+      match /fans/{visitorUid} {
+        allow read: if true;
+
+        allow create: if isOwner(visitorUid) &&
+          request.auth.uid != uid &&
+          exists(/databases/$(database)/documents/users/$(uid)) &&
+          isValidFanVisit(request.resource.data, visitorUid) &&
+          isRecent(request.resource.data.visitedAt);
+
+        allow update: if isOwner(visitorUid) &&
+          request.auth.uid != uid &&
+          isValidFanVisit(request.resource.data, visitorUid) &&
+          areImmutableFieldsUnchanged(['visitorUid']) &&
+          isRecent(request.resource.data.visitedAt);
+
+        allow delete: if isOwner(uid) || isOwner(visitorUid);
+      }
+
+      // 1e. Personal Saved Album (Public read; owner-only create/delete)
+      match /album/{picId} {
+        allow read: if true;
+
+        allow create: if isOwner(uid) &&
+          exists(/databases/$(database)/documents/users/$(uid)) &&
+          isValidAlbumItem(request.resource.data, picId) &&
+          isRecent(request.resource.data.savedAt);
+
+        allow update: if false;
+        allow delete: if isOwner(uid);
+      }
+    }
+
+    // 2. Private User Document (Email & Private Unread Counters — STRICTLY Owner-Only)
+    match /userPrivate/{uid} {
+      allow read: if isOwner(uid);
+
+      allow create: if isOwner(uid) &&
+        isValidUserPrivate(request.resource.data) &&
+        'email' in request.auth.token &&
+        request.resource.data.email == request.auth.token.email &&
+        request.resource.data.unreadNotifs == 0 &&
+        request.resource.data.unreadAms == 0 &&
+        request.resource.data.pendingFriendCount == 0;
+
+      allow update: if isOwner(uid) &&
+        isValidUserPrivate(request.resource.data) &&
+        areImmutableFieldsUnchanged(['email']) &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'unreadNotifs', 'unreadAms', 'pendingFriendCount'
+        ]);
+
+      allow delete: if false;
+    }
+
+    // 3. Username Uniqueness Locks
+    match /usernames/{usernameLower} {
+      allow read: if true;
+
+      allow create: if isAuthenticated() &&
+        isValidHandle(usernameLower) &&
+        uidUnchanged() &&
+        isValidUsernameReservation(request.resource.data) &&
+        request.resource.data.uid == request.auth.uid &&
+        isRecent(request.resource.data.createdAt);
+
+      allow update: if false;
+
+      allow delete: if isDocOwner();
+    }
+
+    // 4. Luxembourg Venues Catalog
+    match /locations/{locationId} {
+      allow read: if true;
+
+      allow create: if isAuthenticated() &&
+        isValidLocation(request.resource.data);
+
+      allow update, delete: if false;
+    }
+
+    // 5. Nightlife Photo Galleries / Events
+    match /events/{eventId} {
+      allow read: if true;
+
+      allow create: if isAuthenticated() &&
+        isValidEvent(request.resource.data) &&
+        request.resource.data.creatorUid == request.auth.uid &&
+        request.resource.data.pictureCount == 0 &&
+        request.resource.data.contributorCount == 0 &&
+        request.resource.data.contributors.size() == 0 &&
+        request.resource.data.viewsTotal == 0 &&
+        isRecent(request.resource.data.createdAt);
+
+      allow update: if isAuthenticated() &&
+        isValidEvent(request.resource.data) &&
+        areImmutableFieldsUnchanged([
+          'name', 'title', 'locationId', 'locationName', 'categoryId',
+          'eventDate', 'dateKey', 'creatorUid', 'sourceUrl', 'sourceName', 'createdAt'
+        ]) &&
+        (
+          // Path A: Gallery view counter (+1)
+          (
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly(['viewsTotal']) &&
+            request.resource.data.viewsTotal == resource.data.viewsTotal + 1
+          ) ||
+          // Path B: Photo upload aggregate update (+1 pictureCount, optional thumbUrl & self contributor)
+          isValidEventUploadAggregateUpdate(resource.data, request.resource.data)
+        );
+
+      allow delete: if false;
+    }
+
+    // 6. Party Photos (GDPR-hidden photos are strictly unreadable publicly)
+    match /pictures/{picId} {
+      allow read: if resource.data.hidden == false;
+
+      allow create: if isAuthenticated() &&
+        exists(/databases/$(database)/documents/events/$(request.resource.data.eventId)) &&
+        isValidPicture(request.resource.data) &&
+        request.resource.data.uploaderUid == request.auth.uid &&
+        isValidStoragePath(request.resource.data.storagePath) &&
+        request.resource.data.hidden == false &&
+        request.resource.data.views3d == 0 &&
+        request.resource.data.views7d == 0 &&
+        request.resource.data.views14d == 0 &&
+        request.resource.data.viewsTotal == 0 &&
+        request.resource.data.likesTop == 0 &&
+        request.resource.data.likesCool == 0 &&
+        request.resource.data.likesLove == 0 &&
+        request.resource.data.vibesTotal == 0 &&
+        request.resource.data.taggedUids.size() == 0 &&
+        request.resource.data.taggedUsers.size() == 0 &&
+        isRecent(request.resource.data.createdAt);
+
+      allow update: if isAuthenticated() &&
+        resource.data.hidden == false &&
+        isValidPicture(request.resource.data) &&
+        areImmutableFieldsUnchanged([
+          'seq', 'eventId', 'eventName', 'eventDate', 'locationName', 'categoryId',
+          'uploaderUid', 'uploaderName', 'uploaderAvatar',
+          'imgUrl', 'thumbUrl', 'storagePath', 'takenTime', 'randomKey', 'createdAt'
+        ]) &&
+        (
+          // Path 1: Uploader updating caption
+          (
+            resource.data.uploaderUid == request.auth.uid &&
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly(['caption'])
+          ) ||
+          // Path 2: Signed-in user toggling ONLY their own tag
+          isValidSelfTagToggle(resource.data, request.resource.data) ||
+          // Path 3a: Signed-in user incrementing one vibe counter + vibesTotal strictly by +1
+          isValidPictureVibeIncrement(resource.data, request.resource.data) ||
+          // Path 3b: Signed-in user incrementing views3d/7d/14d/Total strictly by +1
+          isValidViewsIncrement(resource.data, request.resource.data) ||
+          // Path 4: Signed-in user triggering 1-click GDPR takedown (false -> true only)
+          (
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly(['hidden']) &&
+            resource.data.hidden == false &&
+            request.resource.data.hidden == true
+          )
+        );
+
+      allow delete: if false;
+
+      // 6a. Picture Comments (Public read; auth create; auth self-toggle hype; author delete)
+      match /comments/{commentId} {
+        allow read: if true;
+
+        allow create: if isAuthenticated() &&
+          get(/databases/$(database)/documents/pictures/$(picId)).data.hidden == false &&
+          isValidPictureComment(request.resource.data) &&
+          isValidHypeUidsOnCreate(request.resource.data) &&
+          request.resource.data.authorUid == request.auth.uid &&
+          isRecent(request.resource.data.createdAt);
+
+        allow update: if isAuthenticated() &&
+          get(/databases/$(database)/documents/pictures/$(picId)).data.hidden == false &&
+          isValidPictureComment(request.resource.data) &&
+          areImmutableFieldsUnchanged([
+            'authorUid', 'authorName', 'authorAvatar', 'vibe', 'comment', 'createdAt'
+          ]) &&
+          isValidHypeToggle(resource.data, request.resource.data);
+
+        allow delete: if isAuthenticated() && resource.data.authorUid == request.auth.uid;
+      }
+
+      // 6b. Picture Recent Visitors
+      match /visitors/{visitorUid} {
+        allow read: if true;
+
+        allow create: if isOwner(visitorUid) &&
+          get(/databases/$(database)/documents/pictures/$(picId)).data.hidden == false &&
+          isValidFanVisit(request.resource.data, visitorUid) &&
+          isRecent(request.resource.data.visitedAt);
+
+        allow update: if isOwner(visitorUid) &&
+          isValidFanVisit(request.resource.data, visitorUid) &&
+          areImmutableFieldsUnchanged(['visitorUid']) &&
+          isRecent(request.resource.data.visitedAt);
+
+        allow delete: if isOwner(visitorUid);
+      }
+
+      // 6c. GDPR Takedown Audit Flags (Readable ONLY by reporter; immutable)
+      match /flags/{flagId} {
+        allow read: if isAuthenticated() && resource.data.reporterUid == request.auth.uid;
+
+        allow create: if isAuthenticated() &&
+          exists(/databases/$(database)/documents/pictures/$(picId)) &&
+          isValidPictureFlag(request.resource.data) &&
+          request.resource.data.reporterUid == request.auth.uid &&
+          isRecent(request.resource.data.createdAt);
+
+        allow update, delete: if false;
+      }
+    }
+
+    // 7. Upcoming Luxembourg Nights Agenda (Populated by Admin/Cron; RSVP counters synced on toggle)
+    match /agenda/{agendaId} {
+      allow read: if true;
+      allow create: if false;
+
+      allow update: if isAuthenticated() &&
+        isValidAgenda(request.resource.data) &&
+        areImmutableFieldsUnchanged([
+          'startAt', 'dateKey', 'title', 'where', 'music', 'description',
+          'entryPrice', 'flyerUrl', 'linkedEventId', 'sourceUrl', 'sourceName', 'createdAt'
+        ]) &&
+        isValidAgendaRsvpUpdate(agendaId, resource.data, request.resource.data);
+
+      allow delete: if false;
+
+      // 7a. Agenda Going RSVPs (Owner creates/deletes own RSVP)
+      match /going/{uid} {
+        allow read: if true;
+
+        allow create: if isOwner(uid) &&
+          uidUnchanged() &&
+          exists(/databases/$(database)/documents/agenda/$(agendaId)) &&
+          isValidAgendaGoing(request.resource.data, uid) &&
+          isRecent(request.resource.data.createdAt);
+
+        allow update: if false;
+        allow delete: if isOwner(uid);
+      }
+    }
+
+    // 8. Friendships (Sorted Composite ID {uid1}_{uid2})
+    match /friendships/{pairId} {
+      allow read: if true;
+
+      allow create: if isAuthenticated() &&
+        isValidFriendship(request.resource.data, pairId) &&
+        request.resource.data.status == 'pending' &&
+        request.resource.data.requesterUid == request.auth.uid &&
+        request.auth.uid in request.resource.data.users &&
+        isRecent(request.resource.data.updatedAt);
+
+      allow update: if isAuthenticated() &&
+        isValidFriendship(request.resource.data, pairId) &&
+        request.auth.uid == resource.data.recipientUid &&
+        resource.data.status == 'pending' &&
+        request.resource.data.status == 'friend' &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt']) &&
+        isRecent(request.resource.data.updatedAt);
+
+      allow delete: if isAuthenticated() && request.auth.uid in resource.data.users;
+    }
+
+    // 9. Alex Messaging System (AMS — Strictly Private Between Sender & Recipient)
+    match /ams/{msgId} {
+      allow read: if isAuthenticated() && (
+        resource.data.senderUid == request.auth.uid ||
+        resource.data.recipientUid == request.auth.uid
+      );
+
+      allow create: if isAuthenticated() &&
+        isValidAmsMessage(request.resource.data) &&
+        request.resource.data.senderUid == request.auth.uid &&
+        request.resource.data.recipientUid != request.auth.uid &&
+        exists(/databases/$(database)/documents/users/$(request.resource.data.recipientUid)) &&
+        request.resource.data.read == false &&
+        request.resource.data.archived == false &&
+        request.resource.data.deletedBySender == false &&
+        request.resource.data.deletedByRecipient == false &&
+        isRecent(request.resource.data.createdAt);
+
+      allow update: if isAuthenticated() &&
+        isValidAmsMessage(request.resource.data) &&
+        areImmutableFieldsUnchanged([
+          'senderUid', 'senderName', 'senderAvatar',
+          'recipientUid', 'recipientName', 'recipientAvatar',
+          'subject', 'message', 'attachment', 'createdAt'
+        ]) &&
+        (
+          // Recipient may update read, archived, or soft-delete (deletedByRecipient false -> true)
+          (
+            resource.data.recipientUid == request.auth.uid &&
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+              'read', 'archived', 'deletedByRecipient'
+            ]) &&
+            request.resource.data.diff(resource.data).affectedKeys().size() > 0 &&
+            (!resource.data.deletedByRecipient || request.resource.data.deletedByRecipient == true)
+          ) ||
+          // Sender may only soft-delete their Sent copy (deletedBySender false -> true)
+          (
+            resource.data.senderUid == request.auth.uid &&
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly(['deletedBySender']) &&
+            resource.data.deletedBySender == false &&
+            request.resource.data.deletedBySender == true
+          )
+        );
+
+      allow delete: if false;
+    }
+
+    // 10. Daily View Buckets (Internal Rolling Click Counter — TTL 21 days)
+    match /viewBuckets/{bucketId} {
+      allow read: if isAuthenticated();
+
+      allow create: if isAuthenticated() &&
+        isValidViewBucket(request.resource.data, bucketId) &&
+        request.resource.data.views == 1;
+
+      allow update: if isAuthenticated() &&
+        isValidViewBucket(request.resource.data, bucketId) &&
+        areImmutableFieldsUnchanged(['targetType', 'targetId', 'dateKey']) &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['views', 'expireAt']) &&
+        request.resource.data.views == resource.data.views + 1;
+
+      allow delete: if false;
+    }
+
+    // 11. Global Counters & Picture Sequence
+    match /counters/global {
+      allow read: if true;
+
+      allow create: if isAuthenticated() &&
+        isValidGlobalCounters(request.resource.data) &&
+        request.resource.data.pictureSeq <= 1 &&
+        request.resource.data.totalUsers <= 1 &&
+        request.resource.data.totalPictures <= 1 &&
+        request.resource.data.totalEvents <= 1;
+
+      allow update: if isAuthenticated() &&
+        isValidGlobalCounters(request.resource.data) &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'pictureSeq', 'totalUsers', 'totalPictures', 'totalEvents'
+        ]) &&
+        request.resource.data.diff(resource.data).affectedKeys().size() > 0 &&
+        isZeroOrPlusOne(resource.data.pictureSeq, request.resource.data.pictureSeq) &&
+        isZeroOrPlusOne(resource.data.totalUsers, request.resource.data.totalUsers) &&
+        isZeroOrPlusOne(resource.data.totalPictures, request.resource.data.totalPictures) &&
+        isZeroOrPlusOne(resource.data.totalEvents, request.resource.data.totalEvents);
+
+      allow delete: if false;
+    }
+
+    // 12. Pre-Launch Waitlist Public Counter (Zero PII — Admin SDK writes only via joinWaitlist CF)
+    match /counters/waitlist {
+      allow read: if true;
+      allow write: if false;
+    }
+
+    // 13. Pre-Launch Waitlist Entries (Private Emails & Referral Metadata — Admin SDK only, Zero Client Access)
+    match /waitlist/{entryId} {
+      allow read, write: if false;
+    }
+
+    // ===============================================================
+    // Default Deny Catch-All
+    // ===============================================================
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
